@@ -128,8 +128,8 @@ class PlantDialog : BottomSheetDialogFragment() {
             val plant = (editPlant ?: Plant(name = name)).copy(
                 name           = name,
                 latinName      = b.etLatin.text?.toString()?.trim().orEmpty(),
-                emoji          = b.etEmoji.text?.toString()?.trim().ifEmpty { "🌱" },
-                category       = b.spinnerCategory.text?.toString()?.trim().ifEmpty { "Légume" },
+                emoji          = b.etEmoji.text?.toString()?.trim().orEmpty().ifEmpty { "🌱" },
+                category       = b.spinnerCategory.text?.toString()?.trim().orEmpty().ifEmpty { "Légume" },
                 sowingMonths   = b.etMonths.text?.toString()?.trim().orEmpty(),
                 occupationDays = b.etOccup.text?.toString()?.toIntOrNull() ?: 90,
                 spacingCm      = b.etSpacing.text?.toString()?.toIntOrNull() ?: 30,
@@ -141,12 +141,13 @@ class PlantDialog : BottomSheetDialogFragment() {
 
             // Callback Room → dismiss uniquement quand l'opération est terminée
             val onDone: (Boolean) -> Unit = { success ->
-                if (!isAdded) return@onDone   // Fragment déjà détaché
-                if (success) {
-                    dismissAllowingStateLoss()
-                } else {
-                    b.btnSave.isEnabled = true
-                    Snackbar.make(requireView(), "Erreur lors de l'enregistrement", Snackbar.LENGTH_SHORT).show()
+                if (isAdded) {
+                    if (success) {
+                        dismissAllowingStateLoss()
+                    } else {
+                        b.btnSave.isEnabled = true
+                        Snackbar.make(requireView(), "Erreur lors de l'enregistrement", Snackbar.LENGTH_SHORT).show()
+                    }
                 }
             }
 
