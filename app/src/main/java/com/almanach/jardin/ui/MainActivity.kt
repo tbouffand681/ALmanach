@@ -4,23 +4,45 @@ import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import com.almanach.jardin.R
+import com.almanach.jardin.databinding.ActivityMainBinding
+import com.google.android.material.tabs.TabLayout
 
 class MainActivity : AppCompatActivity() {
 
     val viewModel: PlantViewModel by viewModels()
+    private lateinit var binding: ActivityMainBinding
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
 
-        // Insérer les plantes par défaut au premier lancement
         viewModel.populateDefaultsIfNeeded()
 
-        // Charger le fragment liste au premier démarrage uniquement
+        // Onglets
+        binding.tabs.addTab(binding.tabs.newTab().setText("🌱 Semis"))
+        binding.tabs.addTab(binding.tabs.newTab().setText("📚 Plantes"))
+
+        // Fragment initial
         if (savedInstanceState == null) {
             supportFragmentManager.beginTransaction()
-                .replace(R.id.fragment_container, LibraryFragment())
+                .replace(R.id.fragment_container, SowingFragment())
                 .commit()
         }
+
+        binding.tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab) {
+                val fragment = when (tab.position) {
+                    0 -> SowingFragment()
+                    1 -> LibraryFragment()
+                    else -> SowingFragment()
+                }
+                supportFragmentManager.beginTransaction()
+                    .replace(R.id.fragment_container, fragment)
+                    .commit()
+            }
+            override fun onTabUnselected(tab: TabLayout.Tab) {}
+            override fun onTabReselected(tab: TabLayout.Tab) {}
+        })
     }
 }
