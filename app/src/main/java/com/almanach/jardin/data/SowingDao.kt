@@ -3,7 +3,6 @@ package com.almanach.jardin.data
 import androidx.room.*
 import kotlinx.coroutines.flow.Flow
 
-// Vue jointure Sowing + Plant pour afficher le nom et l'emoji
 data class SowingWithPlant(
     val sowingId: Long,
     val plantId: Long,
@@ -32,9 +31,15 @@ interface SowingDao {
     @Insert
     suspend fun insert(sowing: Sowing): Long
 
+    @Update
+    suspend fun update(sowing: Sowing)
+
     @Query("UPDATE sowings SET status = :status WHERE id = :id")
     suspend fun updateStatus(id: Long, status: SowingStatus)
 
     @Query("DELETE FROM sowings WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    @Query("SELECT * FROM sowings WHERE id = :id")
+    suspend fun getById(id: Long): Sowing?
 }

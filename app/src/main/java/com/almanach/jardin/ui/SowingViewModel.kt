@@ -17,7 +17,6 @@ import java.time.format.DateTimeFormatter
 class SowingViewModel(app: Application) : AndroidViewModel(app) {
 
     private val dao = PlantDatabase.get(app).sowingDao()
-    private val plantDao = PlantDatabase.get(app).plantDao()
 
     val sowings: Flow<List<SowingWithPlant>> = dao.getAllSowingsWithPlant()
 
@@ -28,17 +27,16 @@ class SowingViewModel(app: Application) : AndroidViewModel(app) {
         quantity: Int,
         notes: String,
         occupationDays: Int,
-        onDone: (success: Boolean) -> Unit
+        onDone: (Boolean) -> Unit
     ) {
         viewModelScope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
                     val fmt = DateTimeFormatter.ISO_LOCAL_DATE
-                    val harvest = sowingDate.plusDays(occupationDays.toLong())
                     dao.insert(Sowing(
                         plantId = plantId,
                         sowingDate = sowingDate.format(fmt),
-                        expectedHarvestDate = harvest.format(fmt),
+                        expectedHarvestDate = sowingDate.plusDays(occupationDays.toLong()).format(fmt),
                         location = location,
                         quantity = quantity,
                         notes = notes
@@ -49,10 +47,39 @@ class SowingViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun updateStatus(sowingId: Long, status: SowingStatus) {
-        viewModelScope.launch(Dispatchers.IO) {
-            dao.updateStatus(sowingId, status)
+    fun updateSowing(
+        sowingId: Long,
+        plantId: Long,
+        sowingDate: LocalDate,
+        location: String,
+        quantity: Int,
+        notes: String,
+        occupationDays: Int,
+        onDone: (Boolean) -> Unit
+    ) {
+        viewModelScope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    val fmt = DateTimeFormatter.ISO_LOCAL_DATE
+                    dao.update(Sowing(
+                        id = sowingId,
+                        plantId = plantId,
+                        sowingDate = sowingDate.format(fmt),
+                        expectedHarvestDate = sowingDate.plusDays(occupationDays.toLong()).format(fmt),
+                        location = location,
+                        quantity = quantity,
+                        notes = notes,
+                        // Récupérer le statut existant pour ne pas l'écraser
+                        status = dao.getById(sowingId)?.status ?: SowingStatus.SOWED
+                    ))
+                }
+            }
+            withContext(Dispatchers.Main) { onDone(result.isSuccess) }
         }
+    }
+
+    fun updateStatus(sowingId: Long, status: SowingStatus) {
+        viewModelScope.launch(Dispatchers.IO) { dao.updateStatus(sowingId, status) }
     }
 
     fun deleteSowing(sowingId: Long, onDone: () -> Unit) {
@@ -76,12 +103,12 @@ class SowingViewModel(app: Application) : AndroidViewModel(app) {
             STATUS_LABELS.firstOrNull { it.first == s }?.second ?: s.name
 
         fun statusColor(s: SowingStatus) = when (s) {
-            SowingStatus.SOWED        -> 0xFF795548.toInt() // marron
-            SowingStatus.GERMINATED   -> 0xFF4CAF50.toInt() // vert clair
-            SowingStatus.TRANSPLANTED -> 0xFF8BC34A.toInt() // vert lime
-            SowingStatus.GROWING      -> 0xFF2E7D32.toInt() // vert foncé
-            SowingStatus.HARVESTED    -> 0xFF1565C0.toInt() // bleu
-            SowingStatus.FAILED       -> 0xFFB71C1C.toInt() // rouge
+            SowingStatus.SOWED        -> 0xFF795548.toInt()
+            SowingStatus.GERMINATED   -> 0xFF4CAF50.toInt()
+            SowingStatus.TRANSPLANTED -> 0xFF8BC34A.toInt()
+            SowingStatus.GROWING      -> 0xFF2E7D32.toInt()
+            SowingStatus.HARVESTED    -> 0xFF1565C0.toInt()
+            SowingStatus.FAILED       -> 0xFFB71C1C.toInt()
         }
     }
 }

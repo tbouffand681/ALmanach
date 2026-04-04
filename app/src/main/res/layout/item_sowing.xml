@@ -16,7 +16,6 @@
         android:padding="12dp"
         android:gravity="center_vertical">
 
-        <!-- Emoji plante -->
         <TextView
             android:id="@+id/tv_emoji"
             android:layout_width="40dp"
@@ -25,7 +24,6 @@
             android:gravity="center"
             android:text="🌱" />
 
-        <!-- Infos -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -76,12 +74,22 @@
 
         </LinearLayout>
 
-        <!-- Boutons -->
+        <!-- Boutons d'action -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:gravity="center">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_edit"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="✏️"
+                android:textSize="16sp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="8dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_status"
@@ -103,5 +111,4 @@
         </LinearLayout>
 
     </LinearLayout>
-
 </com.google.android.material.card.MaterialCardView>

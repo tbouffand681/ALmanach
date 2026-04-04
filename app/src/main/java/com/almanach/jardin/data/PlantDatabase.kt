@@ -6,13 +6,14 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [Plant::class, Sowing::class],
-    version = 2,          // Incrémenté car on ajoute la table sowings
+    entities = [Plant::class, Sowing::class, NaturalEvent::class],
+    version = 3,
     exportSchema = false
 )
 abstract class PlantDatabase : RoomDatabase() {
     abstract fun plantDao(): PlantDao
     abstract fun sowingDao(): SowingDao
+    abstract fun naturalEventDao(): NaturalEventDao
 
     companion object {
         @Volatile private var INSTANCE: PlantDatabase? = null
