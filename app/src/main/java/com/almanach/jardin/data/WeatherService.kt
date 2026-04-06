@@ -7,21 +7,30 @@ import org.json.JSONObject
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
-// ─── Modèle de données météo ─────────────────────────────────────────────────
+// ─── Suggestion ville ─────────────────────────────────────────────────────────
+
+data class CitySuggestion(
+    val displayLabel: String,  // Ex : "Chambéry, 73000, Savoie, France"
+    val searchName: String,    // Ce qu'on passe à fetchByCity
+    val lat: Double,
+    val lon: Double
+)
+
+// ─── Résultat météo ───────────────────────────────────────────────────────────
 
 data class WeatherResult(
     val cityName: String,
-    val temperature: Double,       // °C actuels
+    val temperature: Double,
     val feelsLike: Double,
     val tempMin: Double,
     val tempMax: Double,
-    val humidity: Int,             // %
-    val windSpeed: Double,         // km/h
-    val precipitation: Double,     // mm aujourd'hui
+    val humidity: Int,
+    val windSpeed: Double,
+    val precipitation: Double,
     val weatherCode: Int,
-    val et0Today: Double,          // L/m² aujourd'hui
-    val et0Cumul2: Double,         // L/m² sur 2 jours
-    val et0Cumul5: Double          // L/m² sur 5 jours
+    val et0Today: Double,
+    val et0Cumul2: Double,
+    val et0Cumul5: Double
 ) {
     val weatherEmoji get() = when (weatherCode) {
         0            -> "☀️"
@@ -51,13 +60,13 @@ data class WeatherResult(
     }
 
     fun sowingAdvice() = when {
-        temperature < 3          -> "❄️ Gel possible — aucun semis en pleine terre."
-        temperature < 8          -> "🥶 Trop froid pour semer. Réservez la serre."
-        temperature in 8.0..12.0 -> "🌡️ Frais. Espèces rustiques : épinard, mâche, radis."
-        temperature in 12.0..17.0-> "✅ Bonnes conditions : carotte, laitue, poireau."
-        temperature in 17.0..27.0-> "🌞 Idéal pour la plupart des semis."
-        temperature > 32         -> "🔥 Trop chaud — semez tôt le matin."
-        else                     -> "✅ Conditions favorables."
+        temperature < 3           -> "❄️ Gel possible — aucun semis en pleine terre."
+        temperature < 8           -> "🥶 Trop froid pour semer. Réservez la serre."
+        temperature in 8.0..12.0  -> "🌡️ Frais. Espèces rustiques : épinard, mâche, radis."
+        temperature in 12.0..17.0 -> "✅ Bonnes conditions : carotte, laitue, poireau."
+        temperature in 17.0..27.0 -> "🌞 Idéal pour la plupart des semis."
+        temperature > 32          -> "🔥 Trop chaud — semez tôt le matin."
+        else                      -> "✅ Conditions favorables."
     }
 
     fun irrigationAdvice(): String {
@@ -77,23 +86,86 @@ data class WeatherResult(
 
 object WeatherService {
 
-    suspend fun fetchByCity(city: String): Result<WeatherResult> = withContext(Dispatchers.IO) {
-        runCatching {
-            // 1. Géocodage : ville → lat/lon via Nominatim
-            val encoded = java.net.URLEncoder.encode(city, "UTF-8")
-            val geoJson = get(
-                "https://nominatim.openstreetmap.org/search?q=$encoded&format=json&limit=1&accept-language=fr",
-                userAgent = "AlmanachDuJardin/1.0 Android"
-            )
-            val geoArr = JSONArray(geoJson)
-            if (geoArr.length() == 0) error("Ville \"$city\" introuvable. Vérifiez l'orthographe.")
+    /**
+     * Autocomplétion : retourne jusqu'à 5 suggestions pour une requête partielle.
+     * Utilise Nominatim avec countrycodes=fr pour privilégier la France.
+     */
+    suspend fun fetchSuggestions(query: String): Result<List<CitySuggestion>> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val encoded = java.net.URLEncoder.encode(query, "UTF-8")
+                // On cherche prioritairement en France mais on accepte aussi les autres pays
+                val url = "https://nominatim.openstreetmap.org/search" +
+                    "?q=$encoded" +
+                    "&format=json" +
+                    "&limit=5" +
+                    "&accept-language=fr" +
+                    "&featuretype=city,town,village"
+                val json = get(url, userAgent = "AlmanachDuJardin/1.0 Android")
+                val arr  = JSONArray(json)
 
-            val geo = geoArr.getJSONObject(0)
-            val lat = geo.getDouble("lat")
-            val lon = geo.getDouble("lon")
-            val cityName = geo.optString("display_name", city).split(",").first().trim()
+                (0 until arr.length()).mapNotNull { i ->
+                    val obj      = arr.getJSONObject(i)
+                    val name     = obj.optString("display_name", "")
+                    val lat      = obj.optDouble("lat", 0.0)
+                    val lon      = obj.optDouble("lon", 0.0)
+                    if (name.isEmpty()) return@mapNotNull null
 
-            // 2. Météo Open-Meteo — 5 jours pour les cumuls ET₀
+                    // Construire un label court : "Ville, Code postal, Département, Pays"
+                    val parts    = name.split(",").map { it.trim() }
+                    val label    = buildLabel(parts)
+                    // Pour la recherche météo, on utilise les coordonnées directement
+                    CitySuggestion(
+                        displayLabel = label,
+                        searchName   = parts.firstOrNull() ?: name,
+                        lat          = lat,
+                        lon          = lon
+                    )
+                }
+            }
+        }
+
+    private fun buildLabel(parts: List<String>): String {
+        // Garder ville + premier élément numérique (code postal) + dernier (pays), max 60 chars
+        val city    = parts.firstOrNull() ?: ""
+        val postal  = parts.firstOrNull { it.matches(Regex("\\d{4,6}")) } ?: ""
+        val country = parts.lastOrNull() ?: ""
+        return buildString {
+            append(city)
+            if (postal.isNotEmpty()) append(", $postal")
+            if (country.isNotEmpty() && country != city) append(", $country")
+        }.take(60)
+    }
+
+    /**
+     * Météo complète pour une ville (nom) — géocode puis récupère Open-Meteo.
+     */
+    suspend fun fetchByCity(city: String): Result<WeatherResult> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                // Géocodage
+                val encoded = java.net.URLEncoder.encode(city, "UTF-8")
+                val geoJson = get(
+                    "https://nominatim.openstreetmap.org/search?q=$encoded&format=json&limit=1&accept-language=fr",
+                    userAgent = "AlmanachDuJardin/1.0 Android"
+                )
+                val geoArr = JSONArray(geoJson)
+                if (geoArr.length() == 0) error("Ville \"$city\" introuvable.")
+
+                val geo      = geoArr.getJSONObject(0)
+                val lat      = geo.getDouble("lat")
+                val lon      = geo.getDouble("lon")
+                val cityName = geo.optString("display_name", city).split(",").first().trim()
+
+                fetchByCoords(lat, lon, cityName)
+            }
+        }
+
+    /**
+     * Météo directement par coordonnées (utilisé quand on sélectionne une suggestion).
+     */
+    suspend fun fetchByCoords(lat: Double, lon: Double, cityName: String): WeatherResult =
+        withContext(Dispatchers.IO) {
             val url = "https://api.open-meteo.com/v1/forecast?" +
                 "latitude=$lat&longitude=$lon" +
                 "&current=temperature_2m,relative_humidity_2m,apparent_temperature," +
@@ -102,13 +174,10 @@ object WeatherService {
                 "et0_fao_evapotranspiration" +
                 "&timezone=auto&forecast_days=5"
 
-            val weatherJson = get(url)
-            val root    = JSONObject(weatherJson)
+            val root    = JSONObject(get(url))
             val current = root.getJSONObject("current")
             val daily   = root.getJSONObject("daily")
-
-            val et0Arr    = daily.getJSONArray("et0_fao_evapotranspiration")
-            val precipArr = daily.getJSONArray("precipitation_sum")
+            val et0Arr  = daily.getJSONArray("et0_fao_evapotranspiration")
 
             var et0Sum2 = 0.0; var et0Sum5 = 0.0
             for (i in 0 until minOf(et0Arr.length(), 5)) {
@@ -132,7 +201,6 @@ object WeatherService {
                 et0Cumul5     = et0Sum5
             )
         }
-    }
 
     private fun get(url: String, userAgent: String = "AlmanachDuJardin/1.0"): String {
         val conn = URL(url).openConnection() as HttpsURLConnection
