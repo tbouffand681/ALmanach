@@ -20,6 +20,7 @@ class MainActivity : AppCompatActivity() {
         viewModel.populateDefaultsIfNeeded()
 
         binding.tabs.addTab(binding.tabs.newTab().setText("🌱 Semis"))
+        binding.tabs.addTab(binding.tabs.newTab().setText("📅 Du mois"))
         binding.tabs.addTab(binding.tabs.newTab().setText("🌦️ Météo"))
         binding.tabs.addTab(binding.tabs.newTab().setText("📔 Journal"))
         binding.tabs.addTab(binding.tabs.newTab().setText("📚 Plantes"))
@@ -34,9 +35,10 @@ class MainActivity : AppCompatActivity() {
             override fun onTabSelected(tab: TabLayout.Tab) {
                 val fragment = when (tab.position) {
                     0 -> SowingFragment()
-                    1 -> WeatherFragment()
-                    2 -> JournalFragment()
-                    3 -> LibraryFragment()
+                    1 -> MonthlyFragment()
+                    2 -> WeatherFragment()
+                    3 -> JournalFragment()
+                    4 -> LibraryFragment()
                     else -> SowingFragment()
                 }
                 supportFragmentManager.beginTransaction()
