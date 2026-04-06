@@ -94,13 +94,15 @@ class WeatherFragment : Fragment() {
                             android.R.layout.simple_dropdown_item_1line,
                             suggestions.map { it.displayLabel }
                         )
-                        binding.etCity.setAdapter(adapter)
-                        binding.etCity.showDropDown()
+                        // Cast explicite requis par le compilateur Kotlin
+                        val autoComplete = binding.etCity as android.widget.AutoCompleteTextView
+                        autoComplete.setAdapter(adapter)
+                        autoComplete.showDropDown()
 
                         // Quand l'utilisateur sélectionne une suggestion → météo par coords
-                        binding.etCity.setOnItemClickListener { _, _, position, _ ->
+                        autoComplete.setOnItemClickListener { _: android.widget.AdapterView<*>, _: android.view.View, position: Int, _: Long ->
                             val chosen = suggestions[position]
-                            binding.etCity.setText(chosen.displayLabel)
+                            autoComplete.setText(chosen.displayLabel)
                             hideKeyboard()
                             vm.fetchWeatherByCoords(chosen.lat, chosen.lon, chosen.displayLabel)
                         }
